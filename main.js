@@ -5,6 +5,8 @@ const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const os = require('node:os');
 const {execFileSync} = require('node:child_process');
+const http = require('node:http');
+const https = require('node:https');
 const {start} = require('./server');
 
 let main = null, overlay = null, service = null;
@@ -121,6 +123,78 @@ async function autoInstallGsi() {
   try { await installAt(root); }
   catch (error) { gsiStatus = {installed:false,detected:true,gameRoot:root,message:'Dota 2 найдена, но GSI не установлен: '+error.message}; }
 }
+
+function probe(url, secure = false, timeout = 5000) {
+  return new Promise(resolve => {
+    const client = secure ? https : http;
+    const request = client.get(url, {timeout, headers:{'User-Agent':'DotaScout-Diagnostics'}}, response => {
+      response.resume();
+      resolve({ok:response.statusCode >= 200 && response.statusCode < 400, status:response.statusCode});
+    });
+    request.on('timeout',()=>request.destroy(new Error('timeout')));
+    request.on('error',error=>resolve({ok:false,error:error.message}));
+  });
+}
+async function runDiagnostics() {
+  const checks = [];
+  const add = (name, ok, detail) => checks.push({name, status:ok?'OK':'ОШИБКА', ok, detail});
+  add('Приложение', true, 'Dota Scout запущен; Electron '+process.versions.electron+' / Node '+process.versions.node);
+  add('Платформа', process.platform==='win32', process.platform+' · '+process.arch);
+  let root = gsiStatus.gameRoot;
+  if (!root || !(await validDotaRoot(root))) root = await findDotaRoot();
+  add('Обнаружение Dota 2', !!root, root || 'Папка игры не найдена в библиотеках Steam.');
+  if (root) {
+    const cfgPath = path.join(root,'game','dota','cfg','gamestate_integration','gamestate_integration_dota_scout.cfg');
+    try {
+      const cfg = await fs.readFile(cfgPath,'utf8');
+      add('GSI-конфигурация', cfg===service.cfg, cfg===service.cfg ? cfgPath+' · содержимое совпадает' : cfgPath+' · содержимое отличается от текущей конфигурации');
+    } catch (error) {
+      add('GSI-конфигурация', false, error.code==='ENOENT'?'Файл GSI не найден: '+cfgPath:error.message);
+    }
+  } else add('GSI-конфигурация', false, 'Невозможно проверить: Dota 2 не обнаружена.');
+  const local = await probe(service.origin+'/health');
+  add('Локальный сервер', local.ok, local.ok?'HTTP '+local.status:'Нет ответа: '+(local.error||('HTTP '+local.status)));
+  let liveInfo = null;
+  if (local.ok) {
+    try {
+      const response = await new Promise((resolve,reject)=>{
+        const req=http.get(service.origin+'/health',{timeout:3000},res=>{
+          let body='';res.setEncoding('utf8');res.on('data',part=>body+=part);res.on('end',()=>resolve(JSON.parse(body)));
+        });
+        req.on('timeout',()=>req.destroy(new Error('timeout')));req.on('error',reject);
+      });
+      liveInfo=response;
+      const age = Number.isFinite(response.gsiAgeMs) ? Math.round(response.gsiAgeMs/1000)+' сек. назад' : 'сигналов ещё не было';
+      add('Связь с Dota 2 (GSI)', response.gsiReceived===true, response.gsiReceived ? 'Последний пакет: '+age+(response.gsiPlaying?' · матч активен':' · активный матч не определён') : 'GSI-пакеты от игры ещё не поступали. Проверь параметр запуска Steam -gamestateintegration и перезапусти Dota 2.');
+    } catch(error) { add('Связь с Dota 2 (GSI)',false,'Не удалось прочитать состояние: '+error.message); }
+  } else add('Связь с Dota 2 (GSI)',false,'Локальный сервер недоступен.');
+  const api = await probe('https://api.opendota.com/api/heroes',true,7000);
+  add('OpenDota API',api.ok,api.ok?'API отвечает: HTTP '+api.status:'Нет ответа: '+(api.error||('HTTP '+api.status)));
+  const report = {
+    generatedAt:new Date().toISOString(),
+    app:{name:'Dota Scout',version:app.getVersion(),electron:process.versions.electron,node:process.versions.node,platform:process.platform,arch:process.arch},
+    gameRoot:root||null,
+    gsiStatus,
+    server:liveInfo,
+    checks
+  };
+  await fs.mkdir(app.getPath('userData'),{recursive:true});
+  await fs.appendFile(path.join(app.getPath('userData'),'diagnostics.log'),
+    '['+report.generatedAt+'] '+checks.map(c=>c.name+': '+c.status+' — '+c.detail).join(' | ')+'\n','utf8');
+  return report;
+}
+async function saveDiagnostics(event) {
+  requireMain(event);
+  const report = await runDiagnostics();
+  const result = await dialog.showSaveDialog(main,{
+    title:'Сохранить отчёт Dota Scout',
+    defaultPath:path.join(app.getPath('documents'),'DotaScout-diagnostics-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'),
+    filters:[{name:'JSON отчёт',extensions:['json']}]
+  });
+  if (result.canceled || !result.filePath) return {saved:false};
+  await fs.writeFile(result.filePath,JSON.stringify(report,null,2),'utf8');
+  return {saved:true,filePath:result.filePath};
+}
 async function openMain() {
   main = new BrowserWindow({width:1100,height:850,minWidth:400,minHeight:480,autoHideMenuBar:true,title:'Dota Scout',backgroundColor:'#101318',
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,sandbox:true,nodeIntegration:false}});
@@ -130,6 +204,8 @@ async function openMain() {
   await main.loadURL(service.origin+'/');
 }
 ipcMain.handle('scout:status',event=>{requireMain(event);return gsiStatus;});
+ipcMain.handle('scout:diagnostics:run',event=>{requireMain(event);return runDiagnostics();});
+ipcMain.handle('scout:diagnostics:save',saveDiagnostics);
 ipcMain.handle('scout:overlay',async event=>{
   requireMain(event);
   if(overlay&&!overlay.isDestroyed()){overlay.showInactive();return true;}
