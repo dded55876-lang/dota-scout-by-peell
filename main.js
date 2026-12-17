@@ -83,8 +83,25 @@ async function writeGsi(gameRoot) {
   try {
     await fs.writeFile(targetFile,service.cfg,{encoding:'utf8',mode:0o600});
   } catch (error) {
-    if (['EACCES','EPERM'].includes(error.code)) throw new Error('Windows запретила запись в папку Dota 2. Запусти Dota Scout от имени администратора один раз и повтори установку.');
-    throw error;
+    if (!['EACCES','EPERM'].includes(error.code) || process.platform !== 'win32') throw error;
+    const targetDir64 = Buffer.from(targetDir,'utf8').toString('base64');
+    const targetFile64 = Buffer.from(targetFile,'utf8').toString('base64');
+    const config64 = Buffer.from(service.cfg,'utf8').toString('base64');
+    const script = [
+      "$ErrorActionPreference = 'Stop'",
+      "$targetDir = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + targetDir64 + "'))",
+      "$targetFile = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + targetFile64 + "'))",
+      "$config = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + config64 + "'))",
+      "New-Item -ItemType Directory -Force -Path $targetDir | Out-Null",
+      "if (Test-Path -LiteralPath $targetFile) { Copy-Item -LiteralPath $targetFile -Destination ($targetFile + '.bak') -Force }",
+      "[IO.File]::WriteAllText($targetFile,$config,(New-Object System.Text.UTF8Encoding($false)))"
+    ].join('\r\n');
+    const encoded = Buffer.from(script,'utf16le').toString('base64');
+    try {
+      execFileSync('powershell.exe',['-NoProfile','-Command',"Start-Process -FilePath powershell.exe -Verb RunAs -Wait -ArgumentList '-NoProfile -EncodedCommand " + encoded + "'"],{windowsHide:false,timeout:120000});
+    } catch {
+      throw new Error('Для записи в защищённую папку Dota 2 Windows запросит подтверждение UAC. Подтверди его и повтори установку.');
+    }
   }
   const check = await fs.readFile(targetFile,'utf8');
   if (check !== service.cfg) throw new Error('Проверка установленного GSI-конфига не пройдена.');
