@@ -33,6 +33,7 @@ function start(pageFile, dataDir) {
   ].join('\r\n');
 
   let live = null;
+  let lastPacketAt = null;
   const numeric = (value, min, max) =>
     Number.isInteger(value) && value >= min && value <= max ? value : null;
   const num = value => numeric(value, 0, 10000000);
@@ -78,7 +79,8 @@ function start(pageFile, dataDir) {
     const local = player.activity === 'playing' &&
       (player.team_name === 'radiant' || player.team_name === 'dire');
 
-    live = {at:Date.now(), state, playing:playing && local, clock:null, paused:false};
+    lastPacketAt = Date.now();
+    live = {at:lastPacketAt, state, playing:playing && local, clock:null, paused:false};
     if (live.playing) {
       Object.assign(live, {
         clock:numeric(map.clock_time, -7200, 86400),
@@ -128,6 +130,10 @@ function start(pageFile, dataDir) {
       return send(res, 200, 'text/html; charset=utf-8', page, {
         'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.opendota.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'"
       });
+    }
+    if (req.method === 'GET' && req.url === '/health') {
+      const age = lastPacketAt === null ? null : Date.now()-lastPacketAt;
+      return send(res, 200, 'application/json; charset=utf-8', JSON.stringify({ok:true,gsiReceived:lastPacketAt!==null,gsiAgeMs:age,gsiPlaying:!!(live&&live.playing)}));
     }
     if (req.method === 'GET' && req.url === '/live') {
       return send(res, 200, 'application/json; charset=utf-8', JSON.stringify(live));
