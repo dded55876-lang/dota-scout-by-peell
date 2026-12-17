@@ -91,7 +91,8 @@ function start(pageFile, dataDir) {
     const radiant = asObject(source.radiant || source.team2);
     const dire = asObject(source.dire || source.team3);
     const activeTeam = teamName(source.activeteam);
-    const remaining = numeric(source.activeteam_time_remaining, 0, 3600);
+    const remainingValue = source.activeteam_time_remaining;
+    const remaining = Number.isFinite(remainingValue) && remainingValue >= 0 && remainingValue <= 3600 ? remainingValue : null;
     const state = typeof gameState === 'string' ? gameState : null;
     const phase = ({
       DOTA_GAMERULES_STATE_HERO_SELECTION:'Выбор героев',
