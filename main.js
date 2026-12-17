@@ -92,8 +92,9 @@ ipcMain.handle('scout:overlay', async event => {
 
 ipcMain.handle('scout:install-gsi', async event => {
   requireMain(event);
+  const programFiles = process.env['ProgramFiles(x86)'] || process.env.ProgramFiles || app.getPath('home');
   const defaultPath = path.join(
-    app.getPath('programFilesX86'),
+    programFiles,
     'Steam',
     'steamapps',
     'common',
