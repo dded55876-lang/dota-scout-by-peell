@@ -1,5 +1,5 @@
 'use strict';
-const {app, BrowserWindow, ipcMain, dialog, shell, session} = require('electron');
+const {app, BrowserWindow, ipcMain, dialog, shell, session, globalShortcut} = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
@@ -116,9 +116,9 @@ ipcMain.handle('scout:status',event=>{requireMain(event);return gsiStatus;});
 ipcMain.handle('scout:overlay',async event=>{
   requireMain(event);
   if(overlay&&!overlay.isDestroyed()){overlay.showInactive();return true;}
-  const win=new BrowserWindow({width:350,height:330,minWidth:295,minHeight:260,title:'Dota Scout Live',show:false,alwaysOnTop:true,skipTaskbar:true,autoHideMenuBar:true,backgroundColor:'#101318',
+  const win=new BrowserWindow({width:370,height:360,minWidth:295,minHeight:260,title:'Dota Scout Live',show:false,frame:false,transparent:true,focusable:false,alwaysOnTop:true,skipTaskbar:true,autoHideMenuBar:true,backgroundColor:'#00000000',
     webPreferences:{contextIsolation:true,sandbox:true,nodeIntegration:false,backgroundThrottling:false}});
-  overlay=win;guard(win);win.setAlwaysOnTop(true,'screen-saver');win.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
+  overlay=win;guard(win);win.setAlwaysOnTop(true,'screen-saver');win.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});win.setIgnoreMouseEvents(true,{forward:true});win.setOpacity(0.92);
   win.on('closed',()=>{if(overlay===win)overlay=null;});
   try{await win.loadURL(service.origin+'/?overlay=1');if(!win.isDestroyed())win.showInactive();}
   catch(error){if(!win.isDestroyed())win.destroy();throw error;}
@@ -150,10 +150,11 @@ else{
     service=await start(path.join(__dirname,'index.html'),app.getPath('userData'));
     await autoInstallGsi();
     await openMain();
+    globalShortcut.register('Insert',()=>{if(!overlay||overlay.isDestroyed())return;if(overlay.isVisible())overlay.hide();else overlay.showInactive();});
   }).catch(error=>{
     dialog.showErrorBox('Dota Scout','Не удалось запустить приложение.\n'+(error.code==='EADDRINUSE'?'Локальный порт 32123 занят. Закрой другой экземпляр Dota Scout.':error.message));
     app.quit();
   });
   app.on('window-all-closed',()=>app.quit());
-  app.on('will-quit',()=>{if(service)service.close();});
+  app.on('will-quit',()=>{globalShortcut.unregisterAll();if(service)service.close();});
 }
