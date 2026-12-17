@@ -10,6 +10,7 @@ const https = require('node:https');
 const {start} = require('./server');
 
 let main = null, overlay = null, service = null;
+let overlayPrefs = {width:370,opacity:0.92};
 let gsiStatus = {installed:false, detected:false, gameRoot:null, message:'Поиск Dota 2…'};
 
 function guard(win) {
@@ -209,9 +210,9 @@ ipcMain.handle('scout:diagnostics:save',saveDiagnostics);
 ipcMain.handle('scout:overlay',async event=>{
   requireMain(event);
   if(overlay&&!overlay.isDestroyed()){overlay.showInactive();return true;}
-  const win=new BrowserWindow({width:370,height:360,minWidth:295,minHeight:260,title:'Dota Scout Live',show:false,frame:false,transparent:true,focusable:false,alwaysOnTop:true,skipTaskbar:true,autoHideMenuBar:true,backgroundColor:'#00000000',
+  const win=new BrowserWindow({width:overlayPrefs.width,height:360,minWidth:295,minHeight:260,title:'Dota Scout Live',show:false,frame:false,transparent:true,focusable:false,alwaysOnTop:true,skipTaskbar:true,autoHideMenuBar:true,backgroundColor:'#00000000',
     webPreferences:{contextIsolation:true,sandbox:true,nodeIntegration:false,backgroundThrottling:false}});
-  overlay=win;guard(win);win.setAlwaysOnTop(true,'screen-saver');win.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});win.setIgnoreMouseEvents(true,{forward:true});win.setOpacity(0.92);
+  overlay=win;guard(win);win.setAlwaysOnTop(true,'screen-saver');win.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});win.setIgnoreMouseEvents(true,{forward:true});win.setOpacity(overlayPrefs.opacity);
   win.on('closed',()=>{if(overlay===win)overlay=null;});
   try{await win.loadURL(service.origin+'/?overlay=1');if(!win.isDestroyed())win.showInactive();}
   catch(error){if(!win.isDestroyed())win.destroy();throw error;}
@@ -228,6 +229,7 @@ ipcMain.handle('scout:install-gsi',async event=>{
   const target=await installAt(chosen.filePaths[0]);
   return {installed:true,gameRoot:path.resolve(chosen.filePaths[0]),target,automatic:false};
 });
+ipcMain.handle('scout:overlay:preferences',async(event,preferences)=>{requireMain(event);if(!preferences||typeof preferences!=='object')throw new Error('Invalid overlay preferences');const width=Math.max(295,Math.min(620,Math.round(Number(preferences.width)||370)));const opacity=Math.max(0.55,Math.min(1,(Number(preferences.opacity)||92)/100));overlayPrefs={width,opacity};await fs.mkdir(app.getPath('userData'),{recursive:true});await fs.writeFile(path.join(app.getPath('userData'),'overlay-preferences.json'),JSON.stringify(overlayPrefs,null,2),'utf8');if(overlay&&!overlay.isDestroyed()){const [x,y]=overlay.getPosition();overlay.setBounds({x,y,width,height:overlay.getBounds().height});overlay.setOpacity(opacity);}return overlayPrefs;});
 ipcMain.handle('scout:open-releases',event=>{requireMain(event);return shell.openExternal('https://github.com/dded55876-lang/dota-scout-by-peell/releases');});
 ipcMain.handle('scout:autostart:get',event=>{requireMain(event);return app.getLoginItemSettings().openAtLogin===true;});
 ipcMain.handle('scout:autostart:set',(event,enabled)=>{
@@ -241,6 +243,7 @@ else{
   app.whenReady().then(async()=>{
     session.defaultSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
     session.defaultSession.setPermissionCheckHandler(()=>false);
+    try{const saved=JSON.parse(await fs.readFile(path.join(app.getPath('userData'),'overlay-preferences.json'),'utf8'));overlayPrefs={width:Math.max(295,Math.min(620,Math.round(Number(saved.width)||370))),opacity:Math.max(.55,Math.min(1,Number(saved.opacity)||.92))};}catch{}
     service=await start(path.join(__dirname,'index.html'),app.getPath('userData'));
     await autoInstallGsi();
     await openMain();
