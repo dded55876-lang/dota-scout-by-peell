@@ -350,6 +350,23 @@ window.addEventListener('resize', draw);
       : active ? 'GSI: твой матч подключён.' : 'GSI подключён. Ожидаем начало твоего матча.');
     if (status.textContent !== note) status.textContent = note;
     const rows = [];
+    if (valid && s.draft) {
+      const d = s.draft;
+      if (d.phase) rows.push(['Стадия драфта', d.phase]);
+      if (d.activeTeam || d.action || Number.isFinite(d.remaining)) {
+        const turn = [d.activeTeam, d.action, Number.isFinite(d.remaining) ? Math.ceil(d.remaining) + 'с' : null]
+          .filter(Boolean).join(' · ');
+        if (turn) rows.push(['Текущий ход', turn]);
+      }
+      const formatDraft = entries => (Array.isArray(entries) ? entries : []).map(entry => {
+        const hero = String(entry.hero || '').replace(/^npc_dota_hero_/, '').replace(/_/g, ' ');
+        return (entry.kind === 'ban' ? 'Бан: ' : 'Пик: ') + hero;
+      }).join(' · ');
+      const radiantDraft = formatDraft(d.radiant);
+      const direDraft = formatDraft(d.dire);
+      if (radiantDraft) rows.push(['Radiant · пики/баны', radiantDraft]);
+      if (direDraft) rows.push(['Dire · пики/баны', direDraft]);
+    }
     if (active) {
       const heroLabel = typeof s.heroName === 'string'
         ? s.heroName.replace(/^npc_dota_hero_/, '').replace(/_/g, ' ') : 'Герой';
