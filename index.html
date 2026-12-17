@@ -51,6 +51,9 @@ html[data-overlay] .live-readout{font-size:.9rem}
 <p id="config-status" class="muted" role="status">При запуске выполняется автоматический поиск игры в библиотеках Steam.</p>
 </details>
 <div class="row live-toolbar"><button id="pin-live" type="button">Открыть мини-оверлей</button><span class="muted" id="pin-status">Компактное окно поверх других окон.</span></div>
+<div class="row live-toolbar"><button id="run-diagnostics" type="button">Проверить приложение</button><button id="save-diagnostics" type="button">Сохранить отчёт</button></div>
+<div id="diagnostics-results" class="live-readout" hidden aria-live="polite"></div>
+
 <div class="row live-toolbar"><button id="autostart-toggle" type="button">Загрузка автозапуска…</button><span class="muted" id="autostart-status"></span></div>
 <label for="live-target">Личная цель по добиваниям за минуту (необязательно)</label>
 <input id="live-target" type="number" min="0" max="30" step="0.1" inputmode="decimal" placeholder="Напр., 5">
@@ -418,6 +421,34 @@ window.addEventListener('resize', draw);
       $('config-status').textContent = s.message + (s.gameRoot ? ' Путь: ' + s.gameRoot : '');
     }).catch(() => {
       $('config-status').textContent = 'Не удалось получить статус установки GSI.';
+    });
+
+    function showDiagnostics(report) {
+      const box=$('diagnostics-results');
+      box.replaceChildren();
+      const heading=el('p','Результаты проверки · '+new Date(report.generatedAt).toLocaleString('ru-RU'));
+      heading.style.fontWeight='700';
+      box.append(heading);
+      for(const check of report.checks||[]){
+        const line=el('p');
+        const status=el('strong',(check.ok?'✓ ':'✕ ')+check.name+': ');
+        status.style.color=check.ok?'#8ee6b4':'#ffa6a6';
+        line.append(status,document.createTextNode(check.detail||check.status));
+        box.append(line);
+      }
+      box.hidden=false;
+    }
+    $('run-diagnostics').addEventListener('click',async()=>{
+      const button=$('run-diagnostics');button.disabled=true;button.textContent='Проверяем…';
+      try{const report=await window.scout.runDiagnostics();showDiagnostics(report);}
+      catch(error){$('diagnostics-results').hidden=false;$('diagnostics-results').textContent='Ошибка диагностики: '+(error.message||'неизвестная ошибка');}
+      finally{button.disabled=false;button.textContent='Проверить приложение';}
+    });
+    $('save-diagnostics').addEventListener('click',async()=>{
+      const button=$('save-diagnostics');button.disabled=true;
+      try{const result=await window.scout.saveDiagnostics();$('config-status').textContent=result.saved?'Отчёт сохранён: '+result.filePath:'Сохранение отчёта отменено.';}
+      catch(error){$('config-status').textContent='Не удалось сохранить отчёт: '+(error.message||'ошибка');}
+      finally{button.disabled=false;}
     });
     $('pin-live').addEventListener('click', async () => {
       try { await window.scout.openOverlay(); }
