@@ -28,7 +28,7 @@ function start(pageFile, dataDir) {
     '  "throttle" "0.25"',
     '  "heartbeat" "5.0"',
     '  "auth" { "token" "' + token + '" }',
-    '  "data" { "provider" "1" "map" "1" "player" "1" "hero" "1" "abilities" "1" "items" "1" "buildings" "1" }',
+    '  "data" { "provider" "1" "map" "1" "player" "1" "hero" "1" "abilities" "1" "items" "1" "buildings" "1" "draft" "1" }',
     '}', ''
   ].join('\r\n');
 
@@ -63,6 +63,55 @@ function start(pageFile, dataDir) {
     return result.sort((a,b) => a.slot.localeCompare(b.slot, undefined, {numeric:true}));
   }
 
+  function parseDraft(raw, gameState) {
+    const source = asObject(raw);
+    const teamName = value => {
+      if (value === 2 || value === '2' || value === 'radiant') return 'Radiant';
+      if (value === 3 || value === '3' || value === 'dire') return 'Dire';
+      return null;
+    };
+    const entries = team => {
+      const result = [];
+      const add = (kind, hero, order) => {
+        if (typeof hero !== 'string' || !/^[a-zA-Z0-9_]{1,80}$/.test(hero) || hero === 'empty') return;
+        result.push({kind, hero, order});
+      };
+      const list = Array.isArray(team.picks) ? team.picks : [];
+      for (const [index, item] of list.entries()) {
+        const entry = asObject(item);
+        const kind = entry.type === 'ban' ? 'ban' : entry.type === 'pick' ? 'pick' : null;
+        if (kind) add(kind, entry.class || entry.hero || entry.name, Number.isInteger(entry.order) ? entry.order : index);
+      }
+      for (let i = 0; i < 6; i++) {
+        if (typeof team['ban' + i + '_class'] === 'string') add('ban', team['ban' + i + '_class'], i);
+        if (typeof team['pick' + i + '_class'] === 'string') add('pick', team['pick' + i + '_class'], i + 6);
+      }
+      return result.sort((a,b) => a.order - b.order);
+    };
+    const radiant = asObject(source.radiant || source.team2);
+    const dire = asObject(source.dire || source.team3);
+    const activeTeam = teamName(source.activeteam);
+    const remaining = numeric(source.activeteam_time_remaining, 0, 3600);
+    const state = typeof gameState === 'string' ? gameState : null;
+    const phase = ({
+      DOTA_GAMERULES_STATE_HERO_SELECTION:'Выбор героев',
+      DOTA_GAMERULES_STATE_STRATEGY_TIME:'Стратегическое время',
+      DOTA_GAMERULES_STATE_PRE_GAME:'Подготовка к матчу',
+      DOTA_GAMERULES_STATE_GAME_IN_PROGRESS:'Матч начался',
+      DOTA_GAMERULES_STATE_POST_GAME:'Матч завершён'
+    })[state] || (state === 'DOTA_GAMERULES_STATE_PLAYER_DRAFT' ? 'Игроки выбирают героев' : null);
+    const radiantEntries = entries(radiant);
+    const direEntries = entries(dire);
+    const hasData = !!(activeTeam || typeof source.pick === 'boolean' || remaining !== null ||
+      radiantEntries.length || direEntries.length || phase);
+    if (!hasData) return null;
+    return {
+      phase, activeTeam,
+      action:typeof source.pick === 'boolean' ? (source.pick ? 'Выбор' : 'Бан') : null,
+      remaining, radiant:radiantEntries, dire:direEntries
+    };
+  }
+
   function accept(data) {
     const packet = asObject(data);
     const supplied = asObject(packet.auth).token;
@@ -80,7 +129,8 @@ function start(pageFile, dataDir) {
       (player.team_name === 'radiant' || player.team_name === 'dire');
 
     lastPacketAt = Date.now();
-    live = {at:lastPacketAt, state, playing:playing && local, clock:null, paused:false};
+    live = {at:lastPacketAt, state, playing:playing && local, clock:null, paused:false,
+      draft:parseDraft(packet.draft, state)};
     if (live.playing) {
       Object.assign(live, {
         clock:numeric(map.clock_time, -7200, 86400),
