@@ -25,10 +25,10 @@ function start(pageFile, dataDir) {
     '  "uri" "http://' + host + '/gsi"',
     '  "timeout" "3.0"',
     '  "buffer" "0.1"',
-    '  "throttle" "0.5"',
+    '  "throttle" "0.25"',
     '  "heartbeat" "5.0"',
     '  "auth" { "token" "' + token + '" }',
-    '  "data" { "provider" "1" "map" "1" "player" "1" "hero" "1" }',
+    '  "data" { "provider" "1" "map" "1" "player" "1" "hero" "1" "abilities" "1" "items" "1" "buildings" "1" }',
     '}', ''
   ].join('\r\n');
 
@@ -38,6 +38,29 @@ function start(pageFile, dataDir) {
   const num = value => numeric(value, 0, 10000000);
   const asObject = value =>
     value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const safeName = value =>
+    typeof value === 'string' && /^[a-zA-Z0-9_]{1,80}$/.test(value) ? value : null;
+
+  function collectSlots(source, prefix, fields) {
+    const result = [];
+    for (const [slot, raw] of Object.entries(asObject(source))) {
+      if (!slot.startsWith(prefix)) continue;
+      const item = asObject(raw);
+      const name = safeName(item.name);
+      if (!name || name === 'empty') continue;
+      const entry = {slot, name};
+      for (const field of fields) {
+        if (field === 'can_cast' || field === 'passive') {
+          if (typeof item[field] === 'boolean') entry[field] = item[field];
+        } else {
+          const value = num(item[field]);
+          if (value !== null) entry[field] = value;
+        }
+      }
+      result.push(entry);
+    }
+    return result.sort((a,b) => a.slot.localeCompare(b.slot, undefined, {numeric:true}));
+  }
 
   function accept(data) {
     const packet = asObject(data);
@@ -60,18 +83,27 @@ function start(pageFile, dataDir) {
       Object.assign(live, {
         clock:numeric(map.clock_time, -7200, 86400),
         paused:map.paused === true,
+        team:player.team_name,
+        heroName:safeName(hero.name),
         kills:num(player.kills),
         deaths:num(player.deaths),
         assists:num(player.assists),
         lh:num(player.last_hits),
         dn:num(player.denies),
+        gold:num(player.gold),
         gpm:num(player.gpm),
         xpm:num(player.xpm),
         hp:num(hero.health),
         hpMax:num(hero.max_health),
         mana:num(hero.mana),
         manaMax:num(hero.max_mana),
-        level:num(hero.level)
+        level:num(hero.level),
+        alive:typeof hero.alive === 'boolean' ? hero.alive : null,
+        respawn:num(hero.respawn_seconds),
+        buybackCost:num(hero.buyback_cost),
+        buybackCooldown:num(hero.buyback_cooldown),
+        items:collectSlots(packet.items, 'slot', ['charges','cooldown']),
+        abilities:collectSlots(packet.abilities, 'slot', ['level','cooldown','can_cast','passive'])
       });
     }
     return true;
