@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Dota Scout — Live и разбор матчей Dota 2</title>
+<style>
+:root{color-scheme:dark;--bg:#101318;--panel:#191f28;--line:#364252;--text:#f0f4fa;--muted:#b6c1d1;--accent:#a5c8ff;--radiant:#8ee6b4;--dire:#ffa6a6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:clamp(16px,4vw,48px)}h1{font-size:clamp(2.3rem,7vw,4rem);letter-spacing:-.05em;line-height:1;margin:.3em 0}h2,h3{line-height:1.2;margin:0 0 .7em}p{margin:.4em 0}header{padding-bottom:1.4rem}.label{color:var(--accent);font-weight:700;letter-spacing:.12em;font-size:.8rem}.muted,small{color:var(--muted)}
+section,.controls{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(12px,3vw,24px);margin-bottom:16px}
+label{display:block;font-weight:700;margin-bottom:5px}.row{display:flex;flex-wrap:wrap;gap:8px}input,button{font:inherit}input:not([type=file]){min-width:0;flex:1 1 230px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:.55em .7em}
+button{background:var(--accent);color:#101822;border:0;border-radius:7px;padding:.55em .9em;font-weight:700;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
+input[type=file]{max-width:100%}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}a{color:var(--accent)}
+details{margin-top:1rem}summary{cursor:pointer}#status{min-height:1.55em;margin:.9em 0 0;color:var(--muted)}#status[data-error=true]{color:var(--dire)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}.card{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px}.card strong{display:block;font-size:1.25rem}.radiant{color:var(--radiant)}.dire{color:var(--dire)}
+.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}caption{text-align:left;font-weight:700;font-size:1.1rem;padding:.6em 0 .3em}td,th{border-bottom:1px solid var(--line);text-align:right;padding:.5em .65em}th:first-child,td:first-child{text-align:left}thead th{color:var(--muted)}tbody th{font-weight:500}
+.chart-wrap{margin-top:10px}canvas{display:block;width:100%;height:235px}footer{font-size:.9rem}
+
+#live-scout{border-color:#536e94}#live-scout ol{padding-left:1.5em}#live-scout li{margin:.45em 0}
+#live-scout code{overflow-wrap:anywhere;color:var(--accent)}#live-scout .live-toolbar{align-items:center}
+#live-scout label{margin-top:.6rem}#live-target{max-width:10ch}
+.live-readout{padding:.65rem .8rem;background:#101318;border:1px solid #364252;border-radius:8px}
+.live-readout strong{color:#a5c8ff}.live-readout p{margin:.2rem 0}
+html[data-overlay] main{padding:10px}
+html[data-overlay] main > :not(#live-scout){display:none}
+html[data-overlay] #live-scout{padding:9px;margin:0}
+html[data-overlay] #live-scout > :not(h2):not(#live-status):not(#live-readout){display:none}
+html[data-overlay] #live-title{font-size:1rem;margin:0;color:var(--accent)}
+html[data-overlay] #live-status{font-size:.85rem}
+html[data-overlay] .live-readout{font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<header><p class="label">DOTA 2 · LIVE И ПОСЛЕМАТЧЕВЫЙ АНАЛИЗ</p><h1>Dota Scout</h1><p class="muted">Оцените результат матча, экономику команд и статистику игроков.</p></header>
+<section id="live-scout" aria-labelledby="live-title">
+<p class="label">GSI · СТАТИСТИКА ВО ВРЕМЯ СВОЕЙ ИГРЫ</p>
+<h2 id="live-title">Dota Scout Live</h2>
+<p class="muted">Панель показывает только данные, которые клиент Dota 2 передаёт о твоей игре через Game State Integration. Официальная подписка Dota Plus здесь не подключается.</p>
+<details id="live-setup">
+<summary>Подключение Dota 2</summary>
+<ol>
+<li>Нажми «Установить GSI» — выбери корневую папку Dota 2 (в ней должна быть папка <code>game</code>).</li>
+<li>Приложение само создаст <code>game/dota/cfg/gamestate_integration</code> и сохранит конфиг.</li>
+<li>В Steam → свойства Dota 2 → «Общие» добавь параметр запуска <code>-gamestateintegration</code>, затем перезапусти игру.</li>
+</ol>
+<button id="save-config" type="button">Установить GSI в Dota 2</button>
+<p id="config-status" class="muted" role="status"></p>
+</details>
+<div class="row live-toolbar"><button id="pin-live" type="button">Открыть мини-оверлей</button><span class="muted" id="pin-status">Компактное окно поверх других окон.</span></div>
+<div class="row live-toolbar"><button id="autostart-toggle" type="button">Загрузка автозапуска…</button><span class="muted" id="autostart-status"></span></div>
+<div class="row live-toolbar"><button id="pin-live" type="button">Поверх окон</button><span class="muted" id="pin-status">Для работы поверх игры используй оконный режим без рамки. В эксклюзивном полноэкранном режиме окно может быть не видно.</span></div>
+<label for="live-target">Личная цель по добиваниям за минуту (необязательно)</label>
+<input id="live-target" type="number" min="0" max="30" step="0.1" inputmode="decimal" placeholder="Напр., 5">
+<p class="muted" id="live-status" role="status"></p>
+<div id="live-readout" class="live-readout" hidden></div>
+</section>
+
+<div class="controls">
+<form id="form">
+<label for="match-id">ID завершённого матча</label>
+<div class="row"><input id="match-id" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Например, 8000000000" maxlength="20" required><button id="load" type="submit">Загрузить матч</button></div>
+</form>
+<details><summary>Импортировать JSON вместо загрузки</summary><p class="muted">Выберите сохранённый ответ OpenDota с данными одного матча (до 20 МБ).</p><label for="file">Файл матча</label><input id="file" type="file" accept=".json,application/json"></details>
+<p id="status" role="status" aria-live="polite"></p>
+</div>
+<div id="result" hidden>
+<section aria-labelledby="match-title"><h2 id="match-title">Матч</h2><div id="cards" class="cards"></div><p id="match-link-wrap"><a id="match-link" target="_blank" rel="noopener noreferrer">Открыть матч в OpenDota</a></p></section>
+<section aria-labelledby="economy-title"><h2 id="economy-title">Разница в общей стоимости команд</h2><p id="economy-summary" class="muted"></p><div id="chart-wrap" class="chart-wrap" hidden><canvas id="chart" role="img" aria-label="График разницы в стоимости команд по минутам"></canvas></div></section>
+<section aria-labelledby="players-title"><h2 id="players-title">Игроки</h2><p class="muted">K/D/A — убийства, смерти, помощи; LH/DN — добивания и денаи. «—» означает, что данных нет.</p><div id="players"></div></section>
+</div>
+<footer class="muted">Источник публичных данных: <a href="https://www.opendota.com/" target="_blank" rel="noopener noreferrer">OpenDota</a>. Приложение не подключается к клиенту Dota 2.</footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const number = new Intl.NumberFormat('ru-RU');
+const n = value => Number.isFinite(value) ? number.format(value) : '—';
+const validId = id => /^[1-9]\d{0,19}$/.test(id);
+const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const teamOf = p => Number.isInteger(p.player_slot) && p.player_slot >= 0 && p.player_slot <= 255
+  ? (p.player_slot < 128 ? 'Radiant' : 'Dire')
+  : typeof p.isRadiant === 'boolean' ? (p.isRadiant ? 'Radiant' : 'Dire') : 'Не указана';
+let request = 0, active = null, currentSeries = [], heroCache = null;
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+function message(text, error = false) {
+  $('status').textContent = text;
+  $('status').dataset.error = String(error);
+}
+function begin(text) {
+  request++;
+  if (active) active.abort();
+  active = null;
+  $('load').disabled = false;
+  $('result').hidden = true;
+  currentSeries = [];
+  message(text);
+  return request;
+}
+function matchData(data, expectedId) {
+  if (!object(data) || !Array.isArray(data.players) || !data.players.length || !data.players.every(object))
+    throw new Error('В ответе нет списка игроков. Нужен JSON одного матча OpenDota.');
+  if (data.players.length > 64) throw new Error('В файле слишком много записей об игроках.');
+  const rawId = data.match_id;
+  const id = typeof rawId === 'string' || Number.isSafeInteger(rawId) ? String(rawId) : '';
+  if (!validId(id)) throw new Error('В данных отсутствует корректный match_id.');
+  if (expectedId && id !== expectedId) throw new Error('Сервис вернул данные другого матча.');
+  return {data, id};
+}
+async function getJson(url, signal) {
+  const res = await fetch(url, {signal, credentials:'omit'});
+  if (res.status === 404) throw new Error('Матч не найден или недоступен в OpenDota.');
+  if (res.status === 429) throw new Error('OpenDota ограничил число запросов. Попробуйте позже.');
+  if (!res.ok) throw new Error(`OpenDota вернул ошибку HTTP ${res.status}.`);
+  return res.json();
+}
+async function fillHeroNames(ticket, controller, match) {
+  const timer = setTimeout(() => controller.abort(), 4500);
+  try {
+    const list = await getJson('https://api.opendota.com/api/heroes', controller.signal);
+    if (ticket !== request || !Array.isArray(list)) return;
+    const names = new Map(list.filter(h => object(h) && Number.isInteger(h.id) && typeof h.localized_name === 'string')
+      .map(h => [h.id, h.localized_name]));
+    if (names.size) {
+      heroCache = names;
+      renderTables(match.data.players);
+    }
+  } catch { /* Названия необязательны: в таблице остаются ID героев. */ }
+  finally { clearTimeout(timer); if (active === controller) active = null; }
+}
+$('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const id = $('match-id').value.trim();
+  if (!validId(id)) {
+    message('Введите ID матча: до 20 цифр, без начального нуля.', true);
+    return;
+  }
+  const ticket = begin('Загружаем матч…');
+  const controller = new AbortController();
+  active = controller;
+  $('load').disabled = true;
+  const timer = setTimeout(() => controller.abort(), 15000);
+  let match;
+  try {
+    const data = await getJson('https://api.opendota.com/api/matches/' + id, controller.signal);
+    if (ticket !== request) return;
+    match = matchData(data, id);
+    render(match);
+    message('Матч загружен.');
+  } catch (error) {
+    if (ticket !== request) return;
+    const text = error.name === 'AbortError' ? 'OpenDota не ответил вовремя.'
+      : error instanceof TypeError ? 'Не удалось подключиться к OpenDota. Проверьте интернет или используйте импорт JSON.'
+      : error instanceof SyntaxError ? 'OpenDota вернул некорректный JSON.' : error.message;
+    message(text, true);
+  } finally {
+    clearTimeout(timer);
+    if (ticket === request) $('load').disabled = false;
+    if (active === controller) active = null;
+  }
+  if (match && ticket === request && !heroCache) {
+    const namesController = new AbortController();
+    active = namesController;
+    void fillHeroNames(ticket, namesController, match);
+  }
+});
+$('file').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+  const ticket = begin('Читаем файл…');
+  try {
+    if (file.size > 20 * 1024 * 1024) throw new Error('Файл превышает лимит 20 МБ.');
+    const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+    if (ticket !== request) return;
+    const match = matchData(data);
+    $('match-id').value = match.id;
+    render(match);
+    message('Матч открыт из файла.');
+  } catch (error) {
+    if (ticket !== request) return;
+    message(error instanceof SyntaxError ? 'Файл не содержит корректный JSON.' : error.message, true);
+  }
+});
+function duration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '—';
+  const s = Math.floor(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+function card(label, value, cls) {
+  const box = el('div', undefined, 'card');
+  box.append(el('span', label, 'muted'), el('strong', value, cls));
+  return box;
+}
+function renderTables(players) {
+  const groups = new Map([['Radiant', []], ['Dire', []], ['Не указана', []]]);
+  for (const player of players) groups.get(teamOf(player)).push(player);
+  const wrap = $('players');
+  wrap.replaceChildren();
+  for (const [team, members] of groups) {
+    if (!members.length) continue;
+    const scroll = el('div', undefined, 'table-wrap');
+    const table = el('table');
+    const caption = el('caption', team === 'Не указана' ? 'Команда не указана' : team,
+      team === 'Radiant' ? 'radiant' : team === 'Dire' ? 'dire' : '');
+    scroll.tabIndex = 0;
+    scroll.setAttribute('role', 'region');
+    scroll.setAttribute('aria-label', caption.textContent);
+    table.append(caption);
+    const head = table.createTHead().insertRow();
+    for (const label of ['Игрок / герой', 'K/D/A', 'LH/DN', 'GPM', 'XPM', 'Стоимость', 'Урон героям']) {
+      const th = el('th', label); th.scope = 'col'; head.append(th);
+    }
+    const body = table.createTBody();
+    for (const player of members) {
+      const row = body.insertRow();
+      const name = typeof player.personaname === 'string' && player.personaname.trim()
+        ? player.personaname.trim().slice(0, 100) : 'Имя недоступно';
+      const hero = heroCache?.get(player.hero_id) ??
+        (Number.isInteger(player.hero_id) && player.hero_id > 0 ? `Герой #${player.hero_id}` : 'Герой неизвестен');
+      const title = el('th', name); title.scope = 'row';
+      title.append(el('br'), el('small', hero));
+      row.append(title);
+      for (const value of [
+        [player.kills, player.deaths, player.assists].map(n).join(' / '),
+        [player.last_hits, player.denies].map(n).join(' / '),
+        n(player.gold_per_min), n(player.xp_per_min), n(player.net_worth), n(player.hero_damage)
+      ]) row.append(el('td', value));
+    }
+    scroll.append(table);
+    wrap.append(scroll);
+  }
+}
+function advantage(value) {
+  if (value === 0) return 'равенство';
+  return `${value > 0 ? 'Radiant' : 'Dire'} +${n(Math.abs(value))}`;
+}
+function render(match) {
+  const {data, id} = match;
+  $('match-title').textContent = `Матч #${id}`;
+  $('match-link').href = 'https://www.opendota.com/matches/' + id;
+  const winner = data.radiant_win === true ? 'Radiant' : data.radiant_win === false ? 'Dire' : 'Не указан';
+  $('cards').replaceChildren(
+    card('Победитель', winner, winner === 'Radiant' ? 'radiant' : winner === 'Dire' ? 'dire' : ''),
+    card('Убийства · Radiant : Dire', `${n(data.radiant_score)} : ${n(data.dire_score)}`),
+    card('Длительность', duration(data.duration))
+  );
+  renderTables(data.players);
+  currentSeries = Array.isArray(data.radiant_gold_adv)
+    ? data.radiant_gold_adv.slice(0, 10000).map(v => Number.isFinite(v) ? v : null) : [];
+  let last = currentSeries.length - 1;
+  while (last >= 0 && currentSeries[last] === null) last--;
+  $('economy-summary').textContent = last < 0 ? 'OpenDota не предоставил данные для графика этого матча.'
+    : `Последняя доступная точка (${last} мин): ${advantage(currentSeries[last])}. Выше нуля лидирует Radiant, ниже — Dire.`;
+  $('chart-wrap').hidden = last < 0;
+  $('result').hidden = false;
+  draw();
+}
+function draw() {
+  if ($('result').hidden || $('chart-wrap').hidden) return;
+  const canvas = $('chart');
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  const dpi = Math.min(window.devicePixelRatio || 1, 3);
+  canvas.width = Math.round(w * dpi); canvas.height = Math.round(h * dpi);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(dpi, dpi);
+  ctx.font = '12px system-ui'; ctx.lineWidth = 1;
+  const peak = currentSeries.reduce((max, v) => v === null ? max : Math.max(max, Math.abs(v)), 1);
+  const compact = new Intl.NumberFormat('ru-RU', {notation:'compact', maximumFractionDigits:1});
+  const labels = [compact.format(peak), '0', '−' + compact.format(peak)];
+  const left = Math.max(44, ...labels.map(t => ctx.measureText(t).width + 9)), right = w - 13;
+  if (right <= left) return;
+  const top = 15, bottom = h - 27;
+  const x = i => left + i / Math.max(1, currentSeries.length - 1) * (right - left);
+  const y = v => (top + bottom) / 2 - (v / peak) * (bottom - top) / 2;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#b6c1d1';
+  [peak, 0, -peak].forEach((v,i) => {
+    ctx.strokeStyle = i === 1 ? '#8794a6' : '#364252';
+    ctx.beginPath(); ctx.moveTo(left, y(v)); ctx.lineTo(right, y(v)); ctx.stroke();
+    ctx.fillText(labels[i], left - 6, y(v));
+  });
+  const end = currentSeries.length - 1;
+  const steps = Math.min(end, w < 420 ? 2 : 5);
+  for (let i = 0; i <= steps; i++) {
+    const minute = steps ? Math.round(i * end / steps) : 0;
+    ctx.textAlign = i === 0 ? 'left' : i === steps ? 'right' : 'center';
+    ctx.fillText(`${minute} мин`, x(minute), bottom + 15);
+  }
+  ctx.lineWidth = 2; ctx.strokeStyle = '#a5c8ff'; ctx.fillStyle = '#a5c8ff';
+  ctx.beginPath();
+  currentSeries.forEach((v, i) => {
+    if (v === null) return;
+    if (i === 0 || currentSeries[i-1] === null) ctx.moveTo(x(i), y(v));
+    else ctx.lineTo(x(i), y(v));
+  });
+  ctx.stroke();
+  currentSeries.forEach((v, i) => {
+    if (v !== null && (i === 0 || currentSeries[i-1] === null) &&
+      (i === end || currentSeries[i+1] === null)) {
+      ctx.beginPath(); ctx.arc(x(i), y(v), 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+}
+window.addEventListener('resize', draw);
+</script>
+<script>
+(() => {
+  const overlay = new URLSearchParams(location.search).get('overlay') === '1';
+  if (overlay) document.documentElement.dataset.overlay = '';
+  const $ = id => document.getElementById(id);
+  const status = $('live-status'), readout = $('live-readout'), goal = $('live-target');
+  const goalKey = 'dota-scout-lh-goal';
+  try { goal.value = localStorage.getItem(goalKey) || ''; } catch {}
+  let last = null, info = '', lastLine = null;
+
+  const fmtTime = seconds => Number.isInteger(seconds)
+    ? (seconds < 0 ? '−' : '') + duration(Math.abs(seconds)) : '—';
+  const couple = (a, b) => `${n(a)} / ${n(b)}`;
+  const fmtRate = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:1});
+
+  function fill(root, rows) {
+    const doc = root.ownerDocument;
+    root.replaceChildren(...rows.map(([name, value]) => {
+      const p = doc.createElement('p');
+      const strong = doc.createElement('strong');
+      strong.textContent = name ? name + ': ' : '';
+      p.append(strong, doc.createTextNode(value));
+      return p;
+    }));
+  }
+
+  function paint() {
+    const s = last;
+    const valid = s && Number.isFinite(s.at) && Date.now() - s.at < 14000;
+    const active = valid && s.playing === true;
+    const note = info || (!valid
+      ? (s ? 'Сигнал GSI устарел. Проверь, открыт ли матч.' : 'Ожидаем первый сигнал от Dota 2.')
+      : active ? 'GSI: твой матч подключён.' : 'GSI подключён. Ожидаем начало твоего матча.');
+    if (status.textContent !== note) status.textContent = note;
+    const rows = [];
+    if (active) {
+      rows.push(
+        ['Время', fmtTime(s.clock) + (s.paused ? ' · пауза' : '')],
+        ['K/D/A', [s.kills, s.deaths, s.assists].map(n).join(' / ')],
+        ['Добивания / денаи', couple(s.lh, s.dn)],
+        ['GPM / XPM', couple(s.gpm, s.xpm)],
+        ['Уровень', n(s.level)],
+        ['Здоровье', couple(s.hp, s.hpMax)],
+        ['Мана', couple(s.mana, s.manaMax)]
+      );
+      if (s.clock >= 60 && Number.isFinite(s.lh)) {
+        const rate = fmtRate.format(s.lh * 60 / s.clock);
+        const target = goal.valueAsNumber;
+        rows.push(['Добиваний в минуту',
+          rate + (goal.validity.valid && Number.isFinite(target) ? ` · цель ${fmtRate.format(target)}` : '')]);
+      }
+    }
+    const key = JSON.stringify([note, rows]);
+    if (key === lastLine) return;
+    lastLine = key;
+    readout.hidden = !rows.length;
+    fill(readout, rows);
+  }
+
+  if (!overlay) {
+    $('save-config').addEventListener('click', async () => {
+      $('config-status').textContent = 'Выбери папку Dota 2…';
+      try {
+        const result = await window.scout.installGsi();
+        $('config-status').textContent = result
+          ? 'GSI установлен. Осталось добавить -gamestateintegration в параметры запуска Steam.'
+          : 'Установка отменена.';
+      } catch (error) {
+        $('config-status').textContent = error.message || 'Не удалось установить конфиг GSI.';
+      }
+    });
+    $('pin-live').addEventListener('click', async () => {
+      try { await window.scout.openOverlay(); }
+      catch { $('pin-status').textContent = 'Не удалось открыть оверлей.'; }
+    });
+    $('autostart-toggle').addEventListener('click', async () => {
+      try {
+        const current = await window.scout.getAutostart();
+        const enabled = await window.scout.setAutostart(!current);
+        $('autostart-toggle').textContent = enabled ? 'Автозапуск: включён' : 'Автозапуск: выключен';
+        $('autostart-status').textContent = 'Настройка Windows сохранена.';
+      } catch {
+        $('autostart-status').textContent = 'Не удалось изменить автозапуск.';
+      }
+    });
+    void window.scout.getAutostart().then(enabled => {
+      $('autostart-toggle').textContent = enabled ? 'Автозапуск: включён' : 'Автозапуск: выключен';
+    }).catch(() => {
+      $('autostart-toggle').textContent = 'Автозапуск недоступен';
+      $('autostart-toggle').disabled = true;
+    });
+  } else {
+    $('live-setup').open = false;
+  }
+
+  goal.addEventListener('input', () => {
+    try { localStorage.setItem(goalKey, goal.value); } catch {}
+    paint();
+  });
+
+  async function poll() {
+    try {
+      const response = await fetch('/live', {
+        cache:'no-store',
+        signal:AbortSignal.timeout(3000)
+      });
+      if (!response.ok) throw new Error('HTTP');
+      last = await response.json();
+      info = '';
+    } catch {
+      last = null;
+      info = 'Локальный сервер не отвечает. Перезапусти Dota Scout.';
+    } finally {
+      paint();
+      setTimeout(poll, 1000);
+    }
+  }
+  paint();
+  void poll();
+})();
+</script>
+</body>
+</html>
