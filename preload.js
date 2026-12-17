@@ -8,5 +8,6 @@ contextBridge.exposeInMainWorld('scout', {
   installGsi: () => ipcRenderer.invoke('scout:install-gsi'),
   getAutostart: () => ipcRenderer.invoke('scout:autostart:get'),
   setAutostart: enabled => ipcRenderer.invoke('scout:autostart:set', enabled),
-  openReleases: () => ipcRenderer.invoke('scout:open-releases')
+  openReleases: () => ipcRenderer.invoke('scout:open-releases'),
+  setOverlayPreferences: preferences => ipcRenderer.invoke('scout:overlay:preferences', preferences)
 });
