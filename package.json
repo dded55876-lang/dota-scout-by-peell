@@ -1,0 +1,38 @@
+{
+  "name": "dota-scout-desktop",
+  "version": "1.0.0",
+  "productName": "Dota Scout",
+  "description": "Dota 2 match analytics and local GSI desktop overlay",
+  "author": "Dota Scout",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "check": "node --check main.js && node --check server.js && node --check preload.js",
+    "build": "npm run check && electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.1",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "local.dotascout.desktop",
+    "productName": "Dota Scout",
+    "asar": true,
+    "files": [
+      "main.js",
+      "server.js",
+      "preload.js",
+      "index.html",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": ["portable"],
+      "arch": ["x64"],
+      "signAndEditExecutable": false,
+      "artifactName": "DotaScout.exe"
+    }
+  }
+}
