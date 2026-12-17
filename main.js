@@ -228,6 +228,7 @@ ipcMain.handle('scout:install-gsi',async event=>{
   const target=await installAt(chosen.filePaths[0]);
   return {installed:true,gameRoot:path.resolve(chosen.filePaths[0]),target,automatic:false};
 });
+ipcMain.handle('scout:open-releases',event=>{requireMain(event);return shell.openExternal('https://github.com/dded55876-lang/dota-scout-by-peell/releases');});
 ipcMain.handle('scout:autostart:get',event=>{requireMain(event);return app.getLoginItemSettings().openAtLogin===true;});
 ipcMain.handle('scout:autostart:set',(event,enabled)=>{
   requireMain(event);if(typeof enabled!=='boolean')throw new Error('Invalid autostart value');
