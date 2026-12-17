@@ -756,7 +756,7 @@ window.addEventListener('resize', draw);
   function payload(){return {app:'Dota Scout',format:1,exportedAt:new Date().toISOString(),settings:snapshot(),profiles};}
   $('studio-accent').addEventListener('input',e=>{settings.accent=safeAccent(e.target.value);apply();});
   $('studio-density').addEventListener('change',e=>{settings.density=e.target.value==='compact'?'compact':'comfortable';apply();});
-  $('studio-width').addEventListener('input',e=>{settings.width=Math.max(295,Math.min(620,Number(e.target.value)||370));apply();void window.scout.setOverlayPreferences({width:settings.width,opacity:settings.opacity}).catch(()=>{});});
+  $('studio-width').addEventListener('input',e=>{settings.width=Math.max(295,Math.min(620,Number(e.target.value)||370));apply();if(window.scout?.setOverlayPreferences)void window.scout.setOverlayPreferences({width:settings.width,opacity:settings.opacity}).catch(()=>{});});
   $('studio-opacity').addEventListener('input',e=>{settings.opacity=Math.max(55,Math.min(100,Number(e.target.value)||92));apply();void window.scout.setOverlayPreferences({width:settings.width,opacity:settings.opacity}).catch(()=>{});});
   $('studio-theme-reset').addEventListener('click',()=>{settings={...defaults};apply();$('studio-status').textContent='Тема восстановлена по умолчанию.';});
   $('studio-profile-save').addEventListener('click',()=>{
