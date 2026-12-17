@@ -159,6 +159,29 @@ html[data-overlay] #live-scout{
 }
 html[data-overlay] #live-scout:before{display:none}
 
+
+/* Dota Scout Studio */
+#scout-studio{overflow:hidden}
+.studio-intro{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}
+.studio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:13px;margin-top:16px}
+.studio-card{padding:17px;border:1px solid rgba(156,184,224,.15);border-radius:14px;background:linear-gradient(145deg,rgba(29,43,62,.72),rgba(9,16,27,.8))}
+.studio-card h3{margin:0 0 6px;font-size:1rem}
+.studio-card p{color:var(--muted);font-size:.88rem;margin:0 0 12px}
+.studio-card label{display:block;margin:10px 0 5px}
+.studio-card input[type=color]{width:100%;height:42px;padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.studio-card input[type=range]{width:100%;accent-color:var(--accent)}
+.studio-card select,.studio-card input[type=text]{width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text)}
+.studio-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.studio-actions button.secondary{background:linear-gradient(145deg,#202e42,#172233);color:#dce8fa}
+.studio-status{min-height:1.5em;margin-top:10px;color:var(--muted);font-size:.86rem}
+.studio-profile-list{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.studio-profile{display:flex;gap:8px;align-items:center;padding:6px 9px;border:1px solid var(--line);border-radius:9px;background:rgba(5,11,19,.35);font-size:.85rem}
+.studio-profile button{padding:4px 8px;font-size:.78rem}
+#studio-preview{padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#studio-preview .preview-bar{height:5px;border-radius:8px;background:var(--accent);margin-bottom:10px}
+#studio-preview .preview-chip{display:inline-block;padding:4px 8px;border-radius:7px;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);font-size:.8rem}
+@media(max-width:600px){.studio-grid{grid-template-columns:1fr}.studio-intro{display:block}}
+
 </style>
 </head>
 <body>
@@ -204,6 +227,50 @@ html[data-overlay] #live-scout:before{display:none}
 <section aria-labelledby="players-title"><h2 id="players-title">Игроки</h2><p class="muted">K/D/A — убийства, смерти, помощи; LH/DN — добивания и денаи. «—» означает, что данных нет.</p><div id="players"></div></section>
 </div>
 <footer class="muted">Источник публичных данных: <a href="https://www.opendota.com/" target="_blank" rel="noopener noreferrer">OpenDota</a>. Live-статистика поступает только из официального Dota 2 Game State Integration.</footer>
+
+<section id="scout-studio">
+  <div class="studio-intro">
+    <div><div class="label">PERSONAL WORKSPACE</div><h2>Studio · настройки Dota Scout</h2><p class="muted">Оформление, редактор оверлея, профили, резервные копии и обновления — в одном месте.</p></div>
+    <div id="studio-preview" style="min-width:190px"><div class="preview-bar"></div><strong>Dota Scout</strong><p class="muted">Предпросмотр темы</p><span class="preview-chip">LIVE · GSI</span></div>
+  </div>
+  <div class="studio-grid">
+    <article class="studio-card">
+      <h3>Theme Studio</h3><p>Настрой акцентный цвет и плотность интерфейса. Изменения применяются сразу.</p>
+      <label for="studio-accent">Акцентный цвет</label><input id="studio-accent" type="color" value="#8db8ff">
+      <label for="studio-density">Плотность интерфейса</label><select id="studio-density"><option value="comfortable">Комфортная</option><option value="compact">Компактная</option></select>
+      <div class="studio-actions"><button id="studio-theme-reset" class="secondary" type="button">Сбросить тему</button></div>
+    </article>
+    <article class="studio-card">
+      <h3>Overlay Editor</h3><p>Настрой ширину и прозрачность live-панели. Настройки сохраняются локально.</p>
+      <label for="studio-width">Ширина оверлея: <output id="studio-width-value">370 px</output></label><input id="studio-width" type="range" min="295" max="620" step="5" value="370">
+      <label for="studio-opacity">Непрозрачность: <output id="studio-opacity-value">92%</output></label><input id="studio-opacity" type="range" min="55" max="100" step="1" value="92">
+      <p class="muted">Ширина применяется при следующем открытии оверлея; прозрачность — к визуальной теме.</p>
+    </article>
+    <article class="studio-card">
+      <h3>Profile Manager</h3><p>Сохраняй несколько наборов внешнего вида и переключайся между ними.</p>
+      <label for="studio-profile-name">Название профиля</label><input id="studio-profile-name" type="text" maxlength="32" placeholder="Например, Ranked">
+      <div class="studio-actions"><button id="studio-profile-save" type="button">Сохранить профиль</button></div>
+      <div id="studio-profiles" class="studio-profile-list"></div>
+    </article>
+    <article class="studio-card">
+      <h3>Backup Center</h3><p>Экспортируй настройки и профили в JSON или восстанови их из резервной копии.</p>
+      <div class="studio-actions"><button id="studio-export" type="button">Экспортировать</button><button id="studio-import-trigger" class="secondary" type="button">Импортировать</button></div>
+      <input id="studio-import-file" type="file" accept=".json,application/json" hidden>
+      <div id="studio-backup-status" class="studio-status" aria-live="polite"></div>
+    </article>
+    <article class="studio-card">
+      <h3>Update Center</h3><p>Проверяй релизы и загружай актуальную Windows-сборку с официальной страницы GitHub.</p>
+      <div class="studio-actions"><button id="studio-check-updates" type="button">Открыть обновления</button></div>
+      <div class="studio-status">Автоустановка обновлений пока не включена: приложение не заменяет EXE без подтверждения.</div>
+    </article>
+    <article class="studio-card">
+      <h3>Безопасность и данные</h3><p>Настройки хранятся на этом компьютере. Экспорт создаёт обычный JSON-файл, который можно удалить или перенести вручную.</p>
+      <div class="studio-actions"><button id="studio-clear" class="secondary" type="button">Сбросить настройки Studio</button></div>
+    </article>
+  </div>
+  <div id="studio-status" class="studio-status" aria-live="polite"></div>
+</section>
+
 </main>
 <script>
 'use strict';
@@ -646,5 +713,94 @@ window.addEventListener('resize', draw);
   void poll();
 })();
 </script>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const KEY = 'dota-scout-studio-v1';
+  const PROFILES = 'dota-scout-studio-profiles-v1';
+  const defaults = {accent:'#8db8ff',density:'comfortable',width:370,opacity:92};
+  let settings = {...defaults};
+  let profiles = {};
+  const safeAccent = v => /^#[0-9a-f]{6}$/i.test(v) ? v : defaults.accent;
+  function read(key, fallback) { try { const v=localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } }
+  function save() { try { localStorage.setItem(KEY,JSON.stringify(settings)); } catch { $('studio-status').textContent='Не удалось сохранить настройки браузерного хранилища.'; } }
+  function apply() {
+    document.documentElement.style.setProperty('--accent',safeAccent(settings.accent));
+    document.documentElement.dataset.density=settings.density==='compact'?'compact':'comfortable';
+    $('studio-accent').value=safeAccent(settings.accent);
+    $('studio-density').value=settings.density;
+    $('studio-width').value=settings.width;
+    $('studio-opacity').value=settings.opacity;
+    $('studio-width-value').textContent=settings.width+' px';
+    $('studio-opacity-value').textContent=settings.opacity+'%';
+    $('studio-preview').style.opacity=String(settings.opacity/100);
+    document.documentElement.style.setProperty('--studio-opacity',String(settings.opacity/100));
+    save();
+  }
+  function snapshot(){return {...settings};}
+  function renderProfiles(){
+    const root=$('studio-profiles');root.replaceChildren();
+    const names=Object.keys(profiles).sort((a,b)=>a.localeCompare(b,'ru'));
+    if(!names.length){const empty=document.createElement('span');empty.className='muted';empty.textContent='Профилей пока нет';root.append(empty);return;}
+    names.forEach(name=>{
+      const wrap=document.createElement('span');wrap.className='studio-profile';
+      const label=document.createElement('span');label.textContent=name;
+      const load=document.createElement('button');load.type='button';load.textContent='Применить';load.addEventListener('click',()=>{settings={...defaults,...profiles[name]};apply();$('studio-status').textContent='Применён профиль «'+name+'».';});
+      const del=document.createElement('button');del.type='button';del.className='secondary';del.textContent='×';del.setAttribute('aria-label','Удалить профиль '+name);del.addEventListener('click',()=>{delete profiles[name];localStorage.setItem(PROFILES,JSON.stringify(profiles));renderProfiles();});
+      wrap.append(label,load,del);root.append(wrap);
+    });
+  }
+  function payload(){return {app:'Dota Scout',format:1,exportedAt:new Date().toISOString(),settings:snapshot(),profiles};}
+  $('studio-accent').addEventListener('input',e=>{settings.accent=safeAccent(e.target.value);apply();});
+  $('studio-density').addEventListener('change',e=>{settings.density=e.target.value==='compact'?'compact':'comfortable';apply();});
+  $('studio-width').addEventListener('input',e=>{settings.width=Math.max(295,Math.min(620,Number(e.target.value)||370));apply();});
+  $('studio-opacity').addEventListener('input',e=>{settings.opacity=Math.max(55,Math.min(100,Number(e.target.value)||92));apply();});
+  $('studio-theme-reset').addEventListener('click',()=>{settings={...defaults};apply();$('studio-status').textContent='Тема восстановлена по умолчанию.';});
+  $('studio-profile-save').addEventListener('click',()=>{
+    const name=$('studio-profile-name').value.trim().slice(0,32);
+    if(!name){$('studio-status').textContent='Введи название профиля.';return;}
+    profiles[name]=snapshot();localStorage.setItem(PROFILES,JSON.stringify(profiles));$('studio-profile-name').value='';renderProfiles();$('studio-status').textContent='Профиль «'+name+'» сохранён.';
+  });
+  $('studio-export').addEventListener('click',()=>{
+    const blob=new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='DotaScout-settings-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);
+    $('studio-backup-status').textContent='Резервная копия подготовлена для сохранения.';
+  });
+  $('studio-import-trigger').addEventListener('click',()=>$('studio-import-file').click());
+  $('studio-import-file').addEventListener('change',async e=>{
+    const file=e.target.files?.[0];if(!file)return;
+    try{
+      if(file.size>1024*1024)throw new Error('Файл больше 1 МБ.');
+      const data=JSON.parse(await file.text());
+      if(data.app!=='Dota Scout'||data.format!==1||!data.settings||typeof data.settings!=='object')throw new Error('Формат резервной копии не распознан.');
+      const next={...defaults,...data.settings};
+      next.accent=safeAccent(next.accent);next.density=next.density==='compact'?'compact':'comfortable';
+      next.width=Math.max(295,Math.min(620,Number(next.width)||370));next.opacity=Math.max(55,Math.min(100,Number(next.opacity)||92));
+      settings=next;profiles=data.profiles&&typeof data.profiles==='object'&&!Array.isArray(data.profiles)?data.profiles:{};
+      localStorage.setItem(PROFILES,JSON.stringify(profiles));apply();renderProfiles();
+      $('studio-backup-status').textContent='Настройки и профили восстановлены.';
+    }catch(err){$('studio-backup-status').textContent='Импорт не выполнен: '+(err.message||'ошибка файла');}
+    finally{e.target.value='';}
+  });
+  $('studio-check-updates').addEventListener('click',async()=>{
+    try{await window.scout.openReleases();}
+    catch{$('studio-status').textContent='Не удалось открыть страницу релизов.';}
+  });
+  $('studio-clear').addEventListener('click',()=>{
+    settings={...defaults};profiles={};localStorage.removeItem(PROFILES);apply();renderProfiles();
+    $('studio-status').textContent='Настройки Studio сброшены. Live-цель добиваний не затронута.';
+  });
+  settings={...defaults,...read(KEY,{})};
+  settings.accent=safeAccent(settings.accent);
+  settings.density=settings.density==='compact'?'compact':'comfortable';
+  settings.width=Math.max(295,Math.min(620,Number(settings.width)||370));
+  settings.opacity=Math.max(55,Math.min(100,Number(settings.opacity)||92));
+  profiles=read(PROFILES,{});
+  apply();renderProfiles();
+})();
+</script>
+
 </body>
 </html>
