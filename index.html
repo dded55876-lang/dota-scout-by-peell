@@ -347,21 +347,52 @@ window.addEventListener('resize', draw);
     if (status.textContent !== note) status.textContent = note;
     const rows = [];
     if (active) {
+      const heroLabel = typeof s.heroName === 'string'
+        ? s.heroName.replace(/^npc_dota_hero_/, '').replace(/_/g, ' ') : 'Герой';
       rows.push(
+        ['Герой / команда', heroLabel + ' · ' + (s.team === 'radiant' ? 'Radiant' : 'Dire')],
         ['Время', fmtTime(s.clock) + (s.paused ? ' · пауза' : '')],
         ['K/D/A', [s.kills, s.deaths, s.assists].map(n).join(' / ')],
         ['Добивания / денаи', couple(s.lh, s.dn)],
         ['GPM / XPM', couple(s.gpm, s.xpm)],
+        ['Золото', n(s.gold)],
         ['Уровень', n(s.level)],
         ['Здоровье', couple(s.hp, s.hpMax)],
         ['Мана', couple(s.mana, s.manaMax)]
       );
+      if (s.alive === false) rows.push(['Статус', 'Возрождение: ' + n(s.respawn) + 'с']);
+      if (s.buybackCooldown > 0) rows.push(['Выкуп', 'Перезарядка: ' + n(s.buybackCooldown) + 'с']);
+      else if (s.buybackCost !== null) rows.push(['Выкуп', n(s.buybackCost) + ' золота']);
+      const itemNames = Array.isArray(s.items) ? s.items.map(item => {
+        const name = item.name.replace(/^item_/, '').replace(/_/g, ' ');
+        const extra = item.cooldown > 0 ? ' (' + item.cooldown + 'с)' :
+          item.charges > 0 ? ' ×' + item.charges : '';
+        return name + extra;
+      }) : [];
+      rows.push(['Предметы', itemNames.length ? itemNames.join(' · ') : 'Нет данных']);
+      const cooldowns = Array.isArray(s.abilities) ? s.abilities
+        .filter(a => a.cooldown > 0)
+        .map(a => a.name.replace(/^.*?/, '').replace(/_/g, ' ') + ': ' + a.cooldown + 'с') : [];
+      rows.push(['Кулдауны способностей', cooldowns.length ? cooldowns.join(' · ') : 'Нет активных кулдаунов']);
+
+      const tips = [];
+      if (s.alive === false) tips.push('Ожидай возрождения');
+      else {
+        if (s.hpMax > 0 && s.hp / s.hpMax < 0.25) tips.push('Мало здоровья — оцени возможность отступить');
+        if (s.manaMax > 0 && s.mana / s.manaMax < 0.15) tips.push('Мало маны');
+        if (s.gold >= 2500) tips.push('Накопилось золото — проверь возможность покупки');
+      }
+      if (s.clock > 180 && Array.isArray(s.items) &&
+          !s.items.some(item => item.name === 'item_tpscroll')) tips.push('В инвентаре не найден TP');
       if (s.clock >= 60 && Number.isFinite(s.lh)) {
         const rate = fmtRate.format(s.lh * 60 / s.clock);
         const target = goal.valueAsNumber;
         rows.push(['Добиваний в минуту',
           rate + (goal.validity.valid && Number.isFinite(target) ? ` · цель ${fmtRate.format(target)}` : '')]);
+        if (goal.validity.valid && Number.isFinite(target) && s.lh * 60 / s.clock < target)
+          tips.push('Темп добиваний ниже твоей цели');
       }
+      if (tips.length) rows.push(['Совет', tips.join(' · ')]);
     }
     const key = JSON.stringify([note, rows]);
     if (key === lastLine) return;
