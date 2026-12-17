@@ -161,6 +161,7 @@ html[data-overlay] #live-scout:before{display:none}
 
 
 /* Dota Scout Studio */
+html[data-density=compact] section{padding:clamp(12px,2vw,20px)}html[data-density=compact] .card{min-height:84px;padding:12px 14px}html[data-density=compact] .studio-card{padding:13px}
 #scout-studio{overflow:hidden}
 .studio-intro{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}
 .studio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:13px;margin-top:16px}
@@ -755,8 +756,8 @@ window.addEventListener('resize', draw);
   function payload(){return {app:'Dota Scout',format:1,exportedAt:new Date().toISOString(),settings:snapshot(),profiles};}
   $('studio-accent').addEventListener('input',e=>{settings.accent=safeAccent(e.target.value);apply();});
   $('studio-density').addEventListener('change',e=>{settings.density=e.target.value==='compact'?'compact':'comfortable';apply();});
-  $('studio-width').addEventListener('input',e=>{settings.width=Math.max(295,Math.min(620,Number(e.target.value)||370));apply();});
-  $('studio-opacity').addEventListener('input',e=>{settings.opacity=Math.max(55,Math.min(100,Number(e.target.value)||92));apply();});
+  $('studio-width').addEventListener('input',e=>{settings.width=Math.max(295,Math.min(620,Number(e.target.value)||370));apply();void window.scout.setOverlayPreferences({width:settings.width,opacity:settings.opacity}).catch(()=>{});});
+  $('studio-opacity').addEventListener('input',e=>{settings.opacity=Math.max(55,Math.min(100,Number(e.target.value)||92));apply();void window.scout.setOverlayPreferences({width:settings.width,opacity:settings.opacity}).catch(()=>{});});
   $('studio-theme-reset').addEventListener('click',()=>{settings={...defaults};apply();$('studio-status').textContent='Тема восстановлена по умолчанию.';});
   $('studio-profile-save').addEventListener('click',()=>{
     const name=$('studio-profile-name').value.trim().slice(0,32);
@@ -799,6 +800,7 @@ window.addEventListener('resize', draw);
   settings.opacity=Math.max(55,Math.min(100,Number(settings.opacity)||92));
   profiles=read(PROFILES,{});
   apply();renderProfiles();
+  void window.scout.setOverlayPreferences({width:settings.width,opacity:settings.opacity}).catch(()=>{});
 })();
 </script>
 
