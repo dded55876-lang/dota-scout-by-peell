@@ -42,12 +42,13 @@ html[data-overlay] .live-readout{font-size:.9rem}
 <details id="live-setup">
 <summary>Подключение Dota 2</summary>
 <ol>
-<li>Нажми «Установить GSI» — выбери корневую папку Dota 2 (в ней должна быть папка <code>game</code>).</li>
-<li>Приложение само создаст <code>game/dota/cfg/gamestate_integration</code> и сохранит конфиг.</li>
+<li>Dota Scout автоматически ищет Dota 2 в библиотеках Steam, включая дополнительные диски.</li>
+<li>Если игра найдена, приложение само создаёт <code>game/dota/cfg/gamestate_integration</code> и устанавливает конфиг.</li>
+<li>Если Steam защищает папку игры, запусти Dota Scout от имени администратора и повтори установку.</li>
 <li>В Steam → свойства Dota 2 → «Общие» добавь параметр запуска <code>-gamestateintegration</code>, затем перезапусти игру.</li>
 </ol>
-<button id="save-config" type="button">Установить GSI в Dota 2</button>
-<p id="config-status" class="muted" role="status"></p>
+<button id="save-config" type="button">Найти Dota 2 и установить GSI</button>
+<p id="config-status" class="muted" role="status">При запуске выполняется автоматический поиск игры в библиотеках Steam.</p>
 </details>
 <div class="row live-toolbar"><button id="pin-live" type="button">Открыть мини-оверлей</button><span class="muted" id="pin-status">Компактное окно поверх других окон.</span></div>
 <div class="row live-toolbar"><button id="autostart-toggle" type="button">Загрузка автозапуска…</button><span class="muted" id="autostart-status"></span></div>
@@ -406,12 +407,17 @@ window.addEventListener('resize', draw);
       $('config-status').textContent = 'Выбери папку Dota 2…';
       try {
         const result = await window.scout.installGsi();
-        $('config-status').textContent = result
-          ? 'GSI установлен. Осталось добавить -gamestateintegration в параметры запуска Steam.'
+        $('config-status').textContent = result && result.installed
+          ? 'GSI установлен в: ' + result.gameRoot + '. Осталось добавить -gamestateintegration в параметры запуска Steam.'
           : 'Установка отменена.';
       } catch (error) {
         $('config-status').textContent = error.message || 'Не удалось установить конфиг GSI.';
       }
+    });
+    void window.scout.getStatus().then(s => {
+      $('config-status').textContent = s.message + (s.gameRoot ? ' Путь: ' + s.gameRoot : '');
+    }).catch(() => {
+      $('config-status').textContent = 'Не удалось получить статус установки GSI.';
     });
     $('pin-live').addEventListener('click', async () => {
       try { await window.scout.openOverlay(); }
